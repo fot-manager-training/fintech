@@ -7,9 +7,9 @@ const {TextDecoder,TextEncoder}=require('node:util');
 async function run(){
   const root=path.resolve(__dirname,'..');let checks=0,network=0;
   const c=vm.createContext({console,Blob,File,TextDecoder,TextEncoder,setTimeout:fn=>{queueMicrotask(fn);return 1;},clearTimeout(){},fetch(){network++;throw Error('Network forbidden');}});
-  for(const file of ['vendor/xlsx.full.min.js','demo-engine.js','client-pipeline.js'])vm.runInContext(await fs.readFile(root+'/static/'+file,'utf8'),c);
+  for(const file of ['vendor/xlsx.full.min.js','classifier-engine.js','client-pipeline.js'])vm.runInContext(await fs.readFile(root+'/static/'+file,'utf8'),c);
   const P=c.ClientPipeline,X=c.XLSX,eq=(a,b)=>{assert.equal(a,b);checks++;};
-  const input=(gmv,unique,more={})=>({'ИНН':'0012345678','Наименование':'Демо','ОКВЭД':'62.01','GMV':gmv,'Всего уникальных':unique,...more});
+  const input=(gmv,unique,more={})=>({'ИНН':'0012345678','Наименование':'Пример','ОКВЭД':'62.01','GMV':gmv,'Всего уникальных':unique,...more});
   for(const [amount,unique,segment] of [[900e6,150,'КСБ'],[800e6,99,'ММБ'],[799e6,40,'ММБ'],[800e6,101,'Требует проверки'],[900e6,99,'Требует проверки'],[900e6,100,'Требует проверки']])eq(P.processOne(input(amount,unique)).routing.segment,segment);
   eq(P.processOne(input(900e6,200,{'ОКВЭД':'41.20'})).routing.segment,'Требует проверки');
   eq(P.processOne(input(0,0)).dkk.gmv,0);
@@ -46,11 +46,12 @@ async function run(){
   await assert.rejects(P.readFile(file('Компания\n'+Array(1001).fill('Альфа').join('\n'),'many.csv')),/1 000/);checks++;
   const stages=new Set(),duration=[],updates=[];
   const processed=await P.run(rows105.map(P.normalize),{wait:async ms=>duration.push(ms),onProgress:u=>{stages.add(u.id);updates.push(u);}});
-  eq(processed.length,105);eq(stages.size,7);eq(updates.at(-1).progress,100);eq(Math.round(duration.reduce((s,n)=>s+n,0)),87750);eq(updates.every((u,i)=>i===0||u.progress>=updates[i-1].progress),true);
+  eq(processed.length,105);eq(stages.size,7);eq(updates.at(-1).progress,100);eq(Math.round(duration.reduce((s,n)=>s+n,0)),63500);eq(updates.every((u,i)=>i===0||u.progress>=updates[i-1].progress),true);
   const signal={aborted:false};await assert.rejects(P.run(csvRows,{signal,wait:async()=>{signal.aborted=true;}}),/остановлена/);checks++;
   const exported=X.read(new Uint8Array(await P.exportWorkbook(processed).arrayBuffer()),{type:'array'});
   eq(exported.SheetNames.join('|'),'Итог|Платежная аналитика|ГигаПарсинг|ДКК 360|Источники полей|Исходные данные');
   eq(X.utils.sheet_to_json(exported.Sheets['Итог']).length,105);eq(X.utils.sheet_to_json(exported.Sheets['Исходные данные'])[0]['Дополнительное поле'],'Сохранить');eq(X.utils.sheet_to_json(exported.Sheets['Итог'])[0]['Источник GMV'],'Синтетические данные');
+  eq(P.stages.find(s=>s.id==='dkk').duration,3000);eq(P.stages.find(s=>s.id==='routing').duration,2000);
   eq(network,0);
   // Execute the real browser controller with a minimal DOM and instant timers.
   const elements=new Map();function el(id){if(!elements.has(id))elements.set(id,{style:{},handlers:{},textContent:'',innerHTML:'',value:'',hidden:false,disabled:false,dataset:{},classList:{add(){},remove(){},toggle(){}},addEventListener(e,fn){this.handlers[e]=fn;},setAttribute(){},click(){}});return elements.get(id);}
@@ -58,7 +59,12 @@ async function run(){
   c.document={getElementById:el,querySelectorAll:()=>filters,createElement:()=>({click(){}})};
   c.URL={createObjectURL:()=> 'blob:test',revokeObjectURL(){}};c.navigator={clipboard:{writeText:async()=>{}}};
   const html=await fs.readFile(root+'/index.html','utf8');eq(html.includes('<h1>Финтех</h1>'),true);eq(/без токенов|Режим:|FinTech Multiagent Classifier|Мультиагентная система с LLM/.test(html),false);
-  vm.runInContext(await fs.readFile(root+'/static/client-ui.js','utf8'),c);c.testFile=file(csv,'test.csv');vm.runInContext('selectedFile=testFile',c);
+  vm.runInContext(await fs.readFile(root+'/static/client-ui.js','utf8'),c);
+  await el('btn-example').handlers.click();const example=vm.runInContext('selectedFile',c);const five=await P.readFile(example);
+  eq(five.length,5);eq(new Set(five.map(r=>r.inn)).size,5);eq(five[0].inn,'7838017968');eq(five[4].inn,'7802131219');
+  eq(five.every(r=>{const n=r.inn,w=[2,4,10,3,5,9,4,6,8];return /^\d{10}$/.test(n)&&w.reduce((s,v,i)=>s+v*Number(n[i]),0)%11%10===Number(n[9]);}),true);
+  eq(five.every(r=>!P.processOne(r).synthetic_fields.inn),true);
+  c.testFile=file(csv,'test.csv');vm.runInContext('selectedFile=testFile',c);
   await el('btn-submit').handlers.click();eq(vm.runInContext('lastResults.length',c),1);eq(el('results-zone').hidden,false);eq(el('proc-zone').hidden,true);eq(el('res-list').innerHTML.includes('Тест'),true);eq(el('res-list').innerHTML.includes('КСБ'),true);eq(el('progress-pct').textContent,'100%');
   await el('btn-download').handlers.click();await el('btn-reset').handlers.click();eq(vm.runInContext('lastResults',c),null);eq(el('upload-zone').hidden,false);
   const css=await fs.readFile(root+'/static/client-ui.css','utf8');eq(css.includes('#proc-zone{display:block'),true);eq(css.includes('#results-zone{display:block}'),true);

@@ -13,8 +13,8 @@ async function run() {
     localStorage:{getItem:k=>saved[k]||null,setItem:(k,v)=>saved[k]=v},
     fetch(){networkCalls++;throw Error('Network forbidden in simulation');}});
   vm.runInContext(await fs.readFile(root+'/static/vendor/xlsx.full.min.js','utf8'),c);
-  const engine=await fs.readFile(root+'/static/demo-engine.js','utf8');vm.runInContext(engine,c);
-  const d=c.FintechDemo, x=c.XLSX;
+  const engine=await fs.readFile(root+'/static/classifier-engine.js','utf8');vm.runInContext(engine,c);
+  const d=c.FintechClassifier, x=c.XLSX;
   const eq=(actual,expected)=>{assert.equal(actual,expected);checks++;};
   eq(d.classify({company_name:'Пэй',software_name:'Платёжный шлюз',activity_text:'API для эквайринга'}).segment,'FinTech');
   eq(d.classify({company_name:'Строительная компания',activity_text:'Строительство жилых домов',okved:'41.20'}).segment,'Не FinTech');
@@ -32,7 +32,7 @@ async function run() {
   eq(mixed.segment,'Требует проверки');
   const csv=await fs.readFile(root+'/examples/companies.csv');
   const file=(bytes,name)=>new File([bytes],name);
-  const rows=await d.readFile(file(csv,'пример.csv'));eq(rows.length,3);eq(rows[0].company_name,'Демо Пэй');
+  const rows=await d.readFile(file(csv,'пример.csv'));eq(rows.length,3);eq(rows[0].company_name,'Пример Пэй');
   eq(rows.map(r=>d.classify(r).segment).join('|'),'FinTech|Не FinTech|Требует проверки');
   const wb=x.utils.book_new();x.utils.book_append_sheet(wb,x.utils.json_to_sheet([{'Компания':'Альфа','ИНН':'0012345678','Описание':'Платёжный шлюз с API'}]),'Компании');
   for(const bookType of ['xlsx','biff8']) {
@@ -48,12 +48,12 @@ async function run() {
   await assert.rejects(d.readFile(file('Unknown\nValue','unknown.csv')),/заголовки/);checks++;
   const result=d.classify(rows[0]), output=await d.exportWorkbook([result]).arrayBuffer();
   const exported=x.read(new Uint8Array(output),{type:'array'}); const exportedRows=x.utils.sheet_to_json(exported.Sheets['Результаты']);
-  eq(exportedRows[0]['Компания'],'Демо Пэй');eq(exportedRows[0]['Режим'],'Эмуляция');
+  eq(exportedRows[0]['Компания'],'Пример Пэй');eq(exportedRows[0]['Режим'],'Эмуляция');
   eq(Object.values(d.stats()).every(s=>s.total===0),true);
   for(let i=0;i<10;i++)d.feedback({voting_details:result.voting_details,company_info:result.company_info,correct_verdict:'FinTech'});
   eq(d.stats().NameAnalyst.adapted,true);eq(d.stats().NameAnalyst.correct,10);
   eq(d.memory().okved_stats['62.01'].total,10);
-  vm.runInContext(engine,c);eq(c.FintechDemo.stats().NameAnalyst.total,10);
+  vm.runInContext(engine,c);eq(c.FintechClassifier.stats().NameAnalyst.total,10);
   eq(networkCalls,0);
 
   console.log(`PASS: ${checks} classifier checks`);

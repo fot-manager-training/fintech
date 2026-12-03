@@ -1,7 +1,7 @@
 /* Client workflow: supplied payment data → enrichment → DKK 360 → routing. */
 (function(g) {
   'use strict';
-  const classifier=g.FintechDemo;
+  const classifier=g.FintechClassifier;
   const clean=s=>String(s??'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
   const FIELDS={
     inn:['ИНН','inn','ИНН компании','ИНН клиента','ИНН/КПП'],
@@ -72,7 +72,7 @@
   const ENRICH_COLUMNS=[['website','Сайт'],['brief','Краткая справка'],['business_model','Бизнес-модель'],['services','Основные сервисы'],['potential_products','Потенциальные тех-ие продукты'],['justification','Обоснование'],['expected_effect','Ожидаемый эффект'],['sber_solution','Решение Сбера'],['solution_description','Краткое описание решения'],['official_document','Официальная документация']];
   const DKK_COLUMNS=[['leads','Генерация лидов'],['gmv','GMV'],['frequency','Частотность']];
   function seedFor(data) {
-    let hash=2166136261;for(const ch of String(data.inn||data.company_name||'demo')){hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619);}return hash>>>0;
+    let hash=2166136261;for(const ch of String(data.inn||data.company_name||'company')){hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619);}return hash>>>0;
   }
   function numeric(data,field) {
     let value=amount(data[field]);const header=data.input_headers?.[field]||'';
@@ -139,7 +139,7 @@
     if(eligible===null)notes.push('ОКВЭД не указан или не распознан.');
     const sources=Object.fromEntries(PAYMENT_COLUMNS.map(([key])=>[key,data.synthetic_fields[key]?'Синтетические данные':'Исходный файл']));
     if(data.calculated_total)sources.unique_total='Расчёт: уникальные ФЛ + ЮЛ';
-    if(Object.keys(data.synthetic_fields).length)notes.push('Недостающие поля дополнены синтетическими данными; значения воспроизводимы по ИНН. Ссылки .example — демонстрационные.');
+    if(Object.keys(data.synthetic_fields).length)notes.push('Недостающие поля дополнены синтетическими данными; значения воспроизводимы по ИНН. Ссылки .example — синтетические.');
     return {company_info:data,payment,notes,eligible,sources,synthetic_fields:data.synthetic_fields,simulation:true};
   }
   function enrichmentStage(record) {
@@ -197,15 +197,15 @@
     {id:'intake',name:'Приём данных',duration:4000,fields:['Проверка формата','Поиск строки заголовков','Сопоставление колонок'],run:normalize},
     {id:'payments',name:'Платежная аналитика',duration:12000,fields:PAYMENT_COLUMNS.map(x=>x[1]),run:paymentStage},
     {id:'enrichment',name:'ГигаПарсинг',duration:26000,fields:ENRICH_COLUMNS.map(x=>x[1]),run:enrichmentStage},
-    {id:'dkk',name:'ДКК 360',duration:14000,fields:DKK_COLUMNS.map(x=>x[1]),run:dkkStage},
-    {id:'routing',name:'Сегментация',duration:10000,fields:['Порог 800 млн ₽','Уникальные плательщики','КСБ / ММБ / проверка','Ответственный и сопровождение'],run:routeStage},
+    {id:'dkk',name:'ДКК 360',duration:3000,fields:DKK_COLUMNS.map(x=>x[1]),run:dkkStage},
+    {id:'routing',name:'Сегментация',duration:2000,fields:['Порог 800 млн ₽','Уникальные плательщики','КСБ / ММБ / проверка','Ответственный и сопровождение'],run:routeStage},
     {id:'export',name:'Итоговый Excel',duration:6000,fields:['Объединение результатов','Отдельные листы команд','Проверка полноты'],run:r=>r}
   ];
   async function run(rows,{onProgress=()=>{},signal,wait=ms=>new Promise(r=>setTimeout(r,ms))}={}) {
     let records=rows;const extra=Math.min(30000,rows.length*150);let elapsed=0;
-    const total=STAGES.reduce((s,x)=>s+x.duration,0)+extra;
+    const total=STAGES.reduce((s,x)=>s+x.duration+(['dkk','routing'].includes(x.id)?0:extra/STAGES.length),0);
     for(let i=0;i<STAGES.length;i++) {
-      const stage=STAGES[i],duration=stage.duration+extra/STAGES.length,ticks=24;const output=[];
+      const stage=STAGES[i],duration=stage.duration+(['dkk','routing'].includes(stage.id)?0:extra/STAGES.length),ticks=24;const output=[];
       for(let tick=0;tick<ticks;tick++) {
         if(signal?.aborted)throw new Error('Обработка остановлена');
         const target=Math.floor((tick+1)*records.length/ticks);

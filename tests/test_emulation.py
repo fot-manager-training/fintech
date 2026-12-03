@@ -34,7 +34,7 @@ class EmulationTests(unittest.TestCase):
 
     def test_pipeline_runs_without_network(self):
         with patch('socket.create_connection', side_effect=AssertionError('Network forbidden')):
-            result=classify_company({'Компания':'Демо Пэй','Название ПО':'Платёжный шлюз'})['result_json']
+            result=classify_company({'Компания':'Пример Пэй','Название ПО':'Платёжный шлюз'})['result_json']
         self.assertIn(result['segment'], ('FinTech','Не FinTech','Требует проверки'))
         self.assertTrue(result['simulation'])
         self.assertTrue(0 <= result['confidence'] <= 1)
@@ -42,7 +42,7 @@ class EmulationTests(unittest.TestCase):
     def test_flask_upload_and_download(self):
         with app.test_client() as client:
             self.assertEqual(client.get('/').status_code, 200)
-            self.assertEqual(client.get('/static/demo-engine.js').status_code, 200)
+            self.assertEqual(client.get('/static/classifier-engine.js').status_code, 200)
             missing=client.post('/api/classify', data={})
             self.assertEqual(missing.status_code,400)
             with patch('socket.create_connection', side_effect=AssertionError('Network forbidden')):

@@ -14,8 +14,8 @@ function selectFile(file){
   selectedFile=file;$('selected-file').hidden=false;$('strip-name').textContent=file.name;
   $('strip-meta').textContent=(file.size/1024).toFixed(1)+' КБ';$('btn-submit').disabled=false;
 }
-function resetTeams(){for(const id of ['payments','enrichment','dkk','routing']){$('team-'+id).classList.remove('active','done');$('status-'+id).textContent='Ожидание';}}
-function progress(update){
+function resetTeams(){$('process-scheme').dataset.stage='idle';$('branch-ksb-count').textContent='';$('branch-mmb-count').textContent='';for(const id of ['payments','enrichment','dkk','routing']){$('team-'+id).classList.remove('active','done');$('status-'+id).textContent='Ожидание';}}
+function progress(update){$('process-scheme').dataset.stage=update.id;
   $('progress-track').setAttribute('aria-valuenow',String(update.progress));$('progress-fill').style.width=update.progress+'%';$('progress-pct').textContent=update.progress+'%';
   if(update.id==='complete')return;
   $('proc-title').textContent=update.name;$('proc-hint').textContent='Этап '+(update.stage+1)+' из '+P.stages.length;
@@ -61,6 +61,7 @@ function clientCard(record,index){
 function renderResults(){
   if(!lastResults)return;
   const count=type=>lastResults.filter(r=>r.routing.segment===type).length;
+  $('branch-ksb-count').textContent=count('КСБ')+' компаний';$('branch-mmb-count').textContent=count('ММБ')+' компаний';
   $('summary').innerHTML=[['Всего компаний',lastResults.length],['КСБ',count('КСБ')],['ММБ',count('ММБ')],['На проверку',count('Требует проверки')]].map(([label,n])=>'<div class="metric"><strong>'+n+'</strong><span>'+label+'</span></div>').join('');
   const query=$('search').value.toLowerCase();
   const records=lastResults.filter(r=>(filter==='all'||r.routing.segment===filter)&&[r.payment.company_name,r.payment.inn].join(' ').toLowerCase().includes(query));
@@ -70,20 +71,42 @@ function renderResults(){
   $('res-meta').textContent=records.length+' из '+lastResults.length+' компаний';
   for(const button of document.querySelectorAll('[data-filter]'))button.classList.toggle('selected',button.dataset.filter===filter);
 }
-function demoFile(){
+function exampleFile(){
   const rows=[
-    {'Наименование':'Демо Пэй','ИНН':'0000000001','ЕПК сегмент':'КСБ','ОКВЭД':'62.01','Уникальные ФЛ':170,'Платежи ФЛ':2400,'Уникальные ЮЛ':30,'Платежи ЮЛ':600,'Всего уникальных':200,'Доля Сбера':'42%','Объем платежей':980000000,'Описание':'Платёжный шлюз и антифрод для бизнеса с банковским API','GMV':980000000},
-    {'Наименование':'Демо Софт','ИНН':'0000000002','ЕПК сегмент':'ММБ','ОКВЭД':'62.01','Уникальные ФЛ':30,'Платежи ФЛ':120,'Уникальные ЮЛ':20,'Платежи ЮЛ':80,'Всего уникальных':50,'Доля Сбера':'25%','Объем платежей':280000000,'Описание':'Разработка программного обеспечения для бизнеса','GMV':280000000},
-    {'Наименование':'Демо Платформа','ИНН':'0000000003','ОКВЭД':'63.11','Всего уникальных':100,'Объем платежей':850000000,'Описание':'Обработка данных и технологическая платформа'}
-  ];
+  {
+    "ИНН": "7838017968",
+    "Наименование": "ООО «Газинформсервис»",
+    "Сайт": "https://www.gaz-is.ru"
+  },
+  {
+    "ИНН": "7722639751",
+    "Наименование": "ООО «МСП Факторинг»",
+    "Сайт": "https://f-msp.ru"
+  },
+  {
+    "ИНН": "9725175237",
+    "Наименование": "АО «Интелион Дата» / Intelion",
+    "Сайт": "https://intelionmine.ru"
+  },
+  {
+    "ИНН": "7810962785",
+    "Наименование": "АО «Селектел» / Selectel",
+    "Сайт": "https://selectel.ru"
+  },
+  {
+    "ИНН": "7802131219",
+    "Наименование": "ООО «Интерлизинг»",
+    "Сайт": "https://www.ileasing.ru"
+  }
+];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Компании');
-  return new File([XLSX.write(wb,{type:'array',bookType:'xlsx'})],'Демо-компании.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  return new File([XLSX.write(wb,{type:'array',bookType:'xlsx'})],'Компании_5_ИНН.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 $('file-input').addEventListener('change',()=>selectFile($('file-input').files[0]));
 for(const name of ['dragenter','dragover'])$('dropzone').addEventListener(name,e=>{e.preventDefault();$('dropzone').classList.add('over');});
 for(const name of ['dragleave','drop'])$('dropzone').addEventListener(name,e=>{e.preventDefault();$('dropzone').classList.remove('over');});
 $('dropzone').addEventListener('drop',e=>selectFile(e.dataTransfer.files[0]));
-$('btn-demo').addEventListener('click',()=>selectFile(demoFile()));
+$('btn-example').addEventListener('click',()=>selectFile(exampleFile()));
 $('btn-remove').addEventListener('click',()=>{selectedFile=null;$('selected-file').hidden=true;$('file-input').value='';$('btn-submit').disabled=true;});
 $('btn-submit').addEventListener('click',submit);
 $('btn-cancel').addEventListener('click',()=>{if(runSignal)runSignal.aborted=true;});

@@ -1,4 +1,4 @@
-name: Test and deploy FinTech demo
+name: Test and deploy FinTech
 on:
   push:
     branches: [main]

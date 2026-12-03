@@ -163,5 +163,5 @@
     let result;if(url.endsWith('/feedback'))result=feedback(body);else if(url.endsWith('/weights'))result={ok:true,stats:stats()};else if(url.endsWith('/memory'))result=memory();else throw Error('Неизвестная локальная операция');
     return {ok:true,json:async()=>result};
   }
-  g.FintechDemo={normalize,classify,readFile,exportWorkbook,feedback,stats,memory,api};
+  g.FintechClassifier={normalize,classify,readFile,exportWorkbook,feedback,stats,memory,api};
 })(globalThis);
