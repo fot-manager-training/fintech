@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Background -->
+  <rect width="32" height="32" rx="8" fill="#818CF8"/>
+  <!-- Bar chart -->
+  <rect x="5"  y="17" width="5" height="10" rx="1.5" fill="#080C14"/>
+  <rect x="13" y="11" width="5" height="16" rx="1.5" fill="#080C14"/>
+  <rect x="21" y="5"  width="5" height="22" rx="1.5" fill="#080C14"/>
+</svg>

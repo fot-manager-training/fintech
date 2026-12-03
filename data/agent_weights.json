@@ -1,0 +1,9 @@
+{
+  "agent_stats": {},
+  "adaptive_weights": {
+    "NameAnalyst": 1.8,
+    "WebAnalyst": 2,
+    "RegistryAnalyst": 0.7,
+    "Arbiter": 1.8
+  }
+}
