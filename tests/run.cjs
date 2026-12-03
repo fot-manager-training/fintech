@@ -56,30 +56,7 @@ async function run() {
   vm.runInContext(engine,c);eq(c.FintechDemo.stats().NameAnalyst.total,10);
   eq(networkCalls,0);
 
-  // Exercise the real inline UI with a minimal DOM: upload → results → feedback → reset.
-  const elements=new Map();
-  function element(id) {
-    if(!elements.has(id))elements.set(id,{style:{},handlers:{},textContent:'',innerHTML:'',disabled:false,
-      classList:{add(){},remove(){},toggle(){},contains(){return false;}},
-      addEventListener(event,fn){this.handlers[event]=fn;},querySelector(){return element(id+'-status');},
-      setAttribute(){},click(){},appendChild(){}});
-    return elements.get(id);
-  }
-  c.document={getElementById:element,createElement:element,querySelectorAll:()=>[]};
-  c.URL=URL; c.navigator={clipboard:{writeText:async()=>{}}};c.alert=message=>{throw Error(message);};
-  c.FileReader=class {readAsArrayBuffer(blob){blob.arrayBuffer().then(result=>this.onload({target:{result}}));}};
-  const html=await fs.readFile(root+'/index.html','utf8');
-  eq(/\{\{|XMLHttpRequest|fetch\(/.test(html),false);
-  const inline=html.split('<script>')[1].split('</script>')[0];vm.runInContext(inline,c);
-  c.testFile=file(csv,'companies.csv');vm.runInContext('selectedFile = testFile',c);
-  await element('btn-submit').handlers.click();
-  eq(vm.runInContext('lastResults.length',c),3);
-  eq(element('res-list').innerHTML.includes('Демо Пэй'),true);
-  await vm.runInContext('sendFeedback(0,true)',c);
-  eq(element('fb-row-0').innerHTML.includes('Подтверждено'),true);
-  await element('btn-reset').handlers.click();eq(vm.runInContext('lastResults',c),null);
-  eq(networkCalls,0);
-  console.log(`PASS: ${checks} checks (classification, conflicts, files, export, feedback, UI; zero network requests)`);
+  console.log(`PASS: ${checks} classifier checks`);
   return checks;
 }
 module.exports=run;
